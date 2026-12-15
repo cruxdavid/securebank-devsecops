@@ -1,0 +1,107 @@
+name: SecureBank verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build-sha256: ${{ steps.build-output.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Preserve compiled main output for verification
+        id: build-output
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          tar -cf "$RUNNER_TEMP/compiled.tar" dist
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/compiled.tar" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: intermediate-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/compiled.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  security-gate:
+    if: always()
+    needs: [quality]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Require conclusive results from every mandatory job
+        run: node scripts/gate.ts
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+
+  delivery:
+    needs: [quality, security-gate]
+    if: >-
+      success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.quality.result == 'success' && needs.security-gate.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: intermediate-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+          digest-mismatch: error
+      - name: Verify transfer and package the exact compiled output
+        id: package
+        env:
+          EXPECTED_DIGEST: ${{ needs.quality.outputs.build-sha256 }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -n "$EXPECTED_DIGEST"
+          test "$(sha256sum "$RUNNER_TEMP/compiled.tar" | cut -d ' ' -f 1)" = "$EXPECTED_DIGEST"
+          tar -xf "$RUNNER_TEMP/compiled.tar"
+          node scripts/metadata.ts
+          archive="securebank-api-$(node -p 'require("./package.json").version')-$GITHUB_SHA.tar.gz"
+          tar -czf "$archive" dist package.json package-lock.json LICENSE BUILD-METADATA.json
+          sha256sum "$archive" > "$archive.sha256"
+          mkdir "$RUNNER_TEMP/smoke"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/smoke"
+          bash scripts/smoke.sh "$RUNNER_TEMP/smoke"
+          sha256sum --check "$archive.sha256"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.package.outputs.archive }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.archive }}.sha256
+          if-no-files-found: error
+          retention-days: 14

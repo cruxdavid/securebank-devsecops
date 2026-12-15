@@ -1,0 +1,13 @@
+/.github/ @REVIEWER_LOGIN
+/security/ @REVIEWER_LOGIN
+/scripts/ @REVIEWER_LOGIN
+/tests/governance/ @REVIEWER_LOGIN
+/docs/SECURITY-POLICY.md @REVIEWER_LOGIN
+/AGENTS.md @REVIEWER_LOGIN
+/PLAN.md @REVIEWER_LOGIN
+/package.json @REVIEWER_LOGIN
+/package-lock.json @REVIEWER_LOGIN
+/.nvmrc @REVIEWER_LOGIN
+/.npmrc @REVIEWER_LOGIN
+/tsconfig*.json @REVIEWER_LOGIN
+/vitest.config.ts @REVIEWER_LOGIN
