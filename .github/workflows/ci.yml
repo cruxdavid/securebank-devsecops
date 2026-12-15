@@ -1,0 +1,233 @@
+name: SecureBank verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build-name: ${{ steps.build-output.outputs.name }}
+      build-sha256: ${{ steps.build-output.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Preserve compiled main output for verification
+        id: build-output
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          tar -cf "$RUNNER_TEMP/compiled.tar" dist
+          echo "name=intermediate-${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/compiled.tar" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: ${{ steps.build-output.outputs.name }}
+          path: ${{ runner.temp }}/compiled.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  sast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Semgrep CE
+        run: |
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install 'semgrep==1.189.0'
+      - name: Verify source security policy
+        run: |
+          scanner="$RUNNER_TEMP/semgrep-venv/bin/semgrep"
+          "$scanner" --version
+          if "$scanner" scan --oss-only --config p/default --metrics=off --error --strict --json src > "$RUNNER_TEMP/sast.json" 2> "$RUNNER_TEMP/sast.log"; then
+            python3 - "$RUNNER_TEMP/sast.json" <<'PY'
+          import json
+          import sys
+
+          def reject(message):
+              print(message, file=sys.stderr)
+              sys.exit(1)
+
+          try:
+              with open(sys.argv[1], encoding="utf-8") as source:
+                  report = json.load(source)
+          except (OSError, ValueError):
+              reject("Source policy report unreadable")
+
+          if not isinstance(report, dict) or not isinstance(report.get("paths"), dict):
+              reject("Source policy report incomplete")
+          scanned = report["paths"].get("scanned")
+          if not isinstance(scanned, list) or not scanned:
+              reject("No source files confirmed")
+          if report.get("errors") != []:
+              reject("Source policy evaluation inconclusive")
+          if not isinstance(report.get("results"), list):
+              reject("Source policy results missing or invalid")
+          if report["results"]:
+              reject("Source policy not satisfied")
+          print("Source security policy passed")
+          PY
+          else
+            echo "Source security policy failed or could not complete. Review privately."
+            exit 1
+          fi
+
+  sca:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Check locked dependencies, including development dependencies
+        run: |
+          npm --version
+          if npm audit --audit-level=high --include=dev --include=optional --include=peer --json > "$RUNNER_TEMP/sca.json" 2> "$RUNNER_TEMP/sca.log"; then
+            node --input-type=module - "$RUNNER_TEMP/sca.json" <<'JS'
+          import { readFileSync } from 'node:fs';
+          let report;
+          try {
+            report = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          } catch {
+            console.error('Dependency policy report unreadable');
+            process.exit(1);
+          }
+          const counts = report?.metadata?.vulnerabilities;
+          const levels = ['low', 'moderate', 'high', 'critical'];
+          if (report?.error || !counts || !levels.every(level => Number.isSafeInteger(counts[level]) && counts[level] >= 0)) {
+            console.error('Dependency policy evaluation inconclusive');
+            process.exit(1);
+          }
+          console.log('Dependency advisory counts:', levels.map(level => `${level}=${counts[level]}`).join(' '));
+          if (counts.high || counts.critical) process.exit(1);
+          JS
+          else
+            echo "Dependency policy failed or could not complete. Review privately."
+            exit 1
+          fi
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install verified Gitleaks release
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "$archive"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+      - name: Check history reachable from the evaluated revision
+        run: |
+          test "$(git rev-parse --is-shallow-repository)" = false
+          "$RUNNER_TEMP/gitleaks" version
+          if "$RUNNER_TEMP/gitleaks" git --redact=100 --log-opts=HEAD . > "$RUNNER_TEMP/secrets.log" 2>&1; then
+            echo "Secret policy passed for history reachable from HEAD."
+          else
+            echo "Secret policy failed or could not complete. Review privately."
+            exit 1
+          fi
+
+  security-gate:
+    if: always()
+    needs: [quality, sast, sca, secrets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Require conclusive results from every mandatory job
+        if: ${{ !cancelled() }}
+        run: node scripts/gate.ts
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+          WORKFLOW_CANCELLED: 'false'
+      - name: Reject cancelled verification
+        if: cancelled()
+        run: |
+          echo 'Verification blocked: workflow cancelled.' >&2
+          exit 1
+
+  delivery:
+    needs: [quality, security-gate]
+    if: >-
+      success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.quality.result == 'success' && needs.security-gate.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Require the original quality artifact name
+        env:
+          BUILD_NAME: ${{ needs.quality.outputs.build-name }}
+        run: test -n "$BUILD_NAME"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ needs.quality.outputs.build-name }}
+          path: ${{ runner.temp }}
+          digest-mismatch: error
+      - name: Verify transfer and package the exact compiled output
+        id: package
+        env:
+          EXPECTED_DIGEST: ${{ needs.quality.outputs.build-sha256 }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -n "$EXPECTED_DIGEST"
+          test "$(sha256sum "$RUNNER_TEMP/compiled.tar" | cut -d ' ' -f 1)" = "$EXPECTED_DIGEST"
+          tar -xf "$RUNNER_TEMP/compiled.tar"
+          node scripts/metadata.ts
+          archive="securebank-api-$(node -p 'require("./package.json").version')-$GITHUB_SHA.tar.gz"
+          tar -czf "$archive" dist package.json package-lock.json LICENSE BUILD-METADATA.json
+          sha256sum "$archive" > "$archive.sha256"
+          mkdir "$RUNNER_TEMP/smoke"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/smoke"
+          bash scripts/smoke.sh "$RUNNER_TEMP/smoke"
+          sha256sum --check "$archive.sha256"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.package.outputs.archive }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.archive }}.sha256
+          if-no-files-found: error
+          retention-days: 14
