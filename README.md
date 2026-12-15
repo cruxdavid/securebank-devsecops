@@ -3,9 +3,9 @@
 Local academic lab for testing and delivery governance. Synthetic data only, no
 authentication or real banking. Never expose this application as a public service.
 
-**Baseline not yet verified.** The local CI definition blocks on three missing
-[security integrations](security/README.md). Passing functional tests do not open
-the gate. Hosted protection and delivery have not been verified.
+**Baseline not yet verified.** The workflow defines quality and three independent
+[security jobs](security/README.md). Local tests do not establish scanner results,
+hosted gate behavior, branch protection or delivery. See [review status](PROGRESS.md).
 
 ## Local setup
 

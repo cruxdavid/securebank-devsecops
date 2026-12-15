@@ -21,9 +21,10 @@ all five checks from expected sources, no force push, deletion or administrator 
 Protect workflows, ownership, policies, configurations, agent instructions, plan,
 dependency files, runtime and enforcement code. Verify actual settings and behavior.
 
-Ownership is **not active**. The map in `.github/CODEOWNERS.template` is deliberately
-not loaded by GitHub. Confirm the independent reviewer's GitHub login and explicit
-write access, replace the placeholder and save as `.github/CODEOWNERS`. Add any
+The owner confirmed accepted invitations and write access for both reviewers in
+`.github/CODEOWNERS`. This mapping is configured on the implementation branch;
+it does not establish enforcement on `main`.
+The policy requires one eligible independent approval, not both reviewers. Add any
 tool-specific paths outside `security/` before activation. Independently review the
 bootstrap: GitHub reads ownership from the base branch, not the proposed change.
 Only after authorized publication and protection setup can harmless changes verify

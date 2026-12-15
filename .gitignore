@@ -1,4 +1,5 @@
 # Local lab data and build artifacts
+.DS_Store
 .context/
 *.sqlite
 *.sqlite-*

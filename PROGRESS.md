@@ -2,13 +2,86 @@
 
 2026-12-14 · Plan v0.2 approved by the project owner. Stage A local work authorized;
 the owner independently confirmed local application startup and authorized one local
-checkpoint for A0–A3 and preliminary A4–A6 work. No further commits, remote changes
-or Stage B work authorized. No approved deviations. Initial verification was performed
+checkpoint for A0–A3 and preliminary A4–A6 work. The owner subsequently authorized
+the reviewed Stage A commit, dedicated branch publication, review against main and
+read-only hosted status inspection. No merge, protection changes or Stage B work
+authorized. No approved deviations. Initial verification was performed
 in the working tree based on `3656cde`, not against a hosted revision.
 
-**Stage A blocked at A4.** A0–A3 verified locally. A5/A6 have independent preparatory
-work only. No verified baseline or delivery artifact. Next: obtain reviewed genuine
-security jobs and the independent reviewer identity. Do not approve a merge on local tests.
+**A4 configuration implemented; acceptance pending.** A0–A3 accepted locally. No verified
+hosted baseline, enforcement or delivery. A5/A6 remain incomplete.
+
+## 2026-12-14 — Stage A publication preparation
+
+- Owner confirmed accepted invitations and write access for `@ccerrato1994` and
+  `@CesarChaconXI`. Promoted the ownership template to `.github/CODEOWNERS` and
+  updated the security policy. The initial change requires independent review because
+  the base branch lacks this mapping. A-17 configured, A-18/19 not verified.
+- [Licensing review](security/README.md): own-project academic use, no redistribution
+  of third-party rules or provision as a service. The registry policy is time-dependent.
+- No hosted conclusions at preparation time. A main-only delivery is not expected
+  during review. A skipped delivery does not verify A-20–23.
+
+## 2026-12-14 — Local engineering corrections on `cd633ce`
+
+Revised `.github/workflows/ci.yml` SHA-256:
+`63dbb0485762e8283015d732ead8d7b1596ebfcfc80682f3aa0acc8f535b2f94`.
+Updated `.gitignore`, architecture and control inventory. No application changes.
+
+- A4: replaced assertion-based report checks with explicit failures, limited public
+  diagnostics to fixed messages and validated counts, and documented the time-dependent
+  registry policy. No changes to scanner commands, thresholds or gate dependencies.
+- Local checks passed: YAML parsing, six-job dependency and permission checks, 13 pinned
+  Action uses, 13 embedded Bash scripts, embedded Python and JavaScript syntax. Empty
+  report input returned exit 1 with fixed diagnostics in normal and optimized Python
+  and in Node. These checks did not run scanners or evaluate findings.
+- A6: quality emits the uploaded name and digest; delivery consumes both. Local output
+  wiring check with producer attempt 1 and retry attempt 2 passed. Empty name rejected;
+  original temporary archive matched SHA-256 and modified copy failed verification.
+  No hosted artifact retrieval, delivery or publication was performed.
+- Node 24.24.0 / npm 11.21.3: `npm run typecheck`, `npm test` (41 passed across five
+  files), `npm run build` and `git diff --check` passed. `git check-ignore` confirmed
+  both root and nested `.DS_Store` files are excluded; none are tracked.
+- A-10–14 and A-16 still require hosted evidence. Independent reviewer access, A5
+  enforcement and A6 delivery remain unverified. No Stage B work or remote changes.
+
+## 2026-12-14 — Review of human-supplied workflow
+
+Uncommitted on `cd633ce`; `.github/workflows/ci.yml` SHA-256
+`83691f5a09abd711e6aa2606d3fc94337f94cbbaf89e5d5127650816e4cfb136`.
+Documentation-only review edits: README, this log, architecture and control inventory.
+
+- A-10–13: independent job definitions present. No scanner runs performed or hosted
+  results supplied. A-14: four direct dependencies match `scripts/gate.ts`, including
+  the cancellation input. A-15: local governance tests passed, not hosted verification.
+- A-16: 13 Action uses reference four full SHAs matching verified upstream tag commits.
+  Declared `contents: read`, no job escalation, checkout credential persistence disabled,
+  all six jobs bounded. Effective GitHub permissions not verified.
+- Ruby YAML parsing, local dependency/trigger assertions and Bash syntax checks passed.
+  Parsed `quality` and `delivery` match the checkpoint. No GitHub-side validation.
+- Node 24.24.0 / npm 11.21.3: `npm run typecheck`, `npm run test:unit` (10),
+  `npm run test:integration` (23), `npm run test:governance` (8), `npm test` (41 total),
+  `npm run build` and `git diff --check` passed.
+- Human attention: [policy identity, report validation and private failure evidence](security/README.md);
+  delivery-only retries may lack the matching build attempt. Confirm both reviewers'
+  write access before activating ownership. No remote actions or Stage B activity.
+
+## 2026-12-14 — Earlier local work before the supplied workflow
+
+- Owner accepted A0–A3. At that point `sast`, `sca` and `secrets` were not defined
+  in `.github/workflows/ci.yml`; only `quality` fed the gate. No scanner
+  installations or dedicated executions this session. A-10–13 unverified. See the
+  [control inventory and human handoff](security/README.md) for individual requirements.
+- A-14/15: updated the workflow, `scripts/gate.ts`, governance tests and architecture.
+  The gate rejects cancelled or ambiguous workflow state, omits raw inputs from its
+  summary and fails on missing results (observed exit 1). Hosted behavior remains unverified.
+- Node 24.24.0: `npm run typecheck`, `npm run test:governance` (8), `npm test` (41 total),
+  `npm run build` and `git diff --check` passed. Local YAML parsing, shell syntax and Action
+  SHA format checks passed; these do not establish hosted execution or effective permissions.
+- A5: updated the inactive ownership template and policy for @ccerrato1994 and
+  @CesarChaconXI. Offline checks matched both owners on 17 expected paths. Do not create
+  active CODEOWNERS until the owner confirms accepted invitations and write access.
+- No Stage B work, remote changes or publication. A6 and academic evidence gaps unchanged.
 
 ## Milestones
 
@@ -43,16 +116,15 @@ Added `tests/unit/` and `tests/integration/`; tightened filter handling and upda
 on 127.0.0.1:48961 returned health `ok` and transaction IDs 10–12 for account 4;
 process stopped normally. A-07/08/09 verified. No remote verification implied.
 
-### A4 — BLOCKED
+### A4 — IMPLEMENTED configuration, verification pending
 
 Added `.github/workflows/ci.yml`, `scripts/gate.ts`, `tests/governance/` and
 `security/README.md`; updated README and architecture. A-15 verified locally: six governance
 tests passed, including all missing/non-success categories. An empty gate input exited 1
 and identified all four absent jobs. Type checking and local YAML parsing passed.
 A-16: verified release commit signatures, pinned inputs and read-only workflow permissions
-locally; effective settings unverified. A-10–13 blocked: no approved independent security
-jobs or genuine runs. A-14 implemented locally; current gate must fail until all direct
-job results exist. Hosted execution not performed.
+locally; effective settings unverified. The subsequent human update supplied the three
+jobs and their gate dependencies. Hosted execution remains outstanding.
 
 ### A5 — BLOCKED (independent preparation only)
 
@@ -78,12 +150,9 @@ reconciliation are outstanding. No deployment, Stage B activity or remote change
 
 ## External dependencies
 
-- Reviewer availability confirmed by owner; identity, write access, Actions permissions,
-  retention and effective branch settings need confirmation. No remote changes authorized.
-- Approved security configurations, provenance, licensing and execution evidence outstanding.
-- After integration and owner review, obtain separate authorizations to commit and push
-  for hosted verification, configure required checks and protection, and merge reviewed
-  changes for the protected main build. No blanket remote authorization is assumed.
+- Effective protection, Actions permissions and retention remain to be verified.
+- Record the effective policy identity and execution evidence for the evaluated revision.
+- Required checks, protection changes and merging require separate authorization.
 - A-26: no reviewed same-project negative cases, associated functional results or remediation
   records in this workspace. No approved external fallback. B-01–05 blocked; remaining B work
   not started. This does not block the secure baseline.
