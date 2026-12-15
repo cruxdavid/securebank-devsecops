@@ -8,8 +8,41 @@ read-only hosted status inspection. No merge, protection changes or Stage B work
 authorized. No approved deviations. Initial verification was performed
 in the working tree based on `3656cde`, not against a hosted revision.
 
-**A4 configuration implemented; acceptance pending.** A0–A3 accepted locally. No verified
-hosted baseline, enforcement or delivery. A5/A6 remain incomplete.
+**A4 cancellation correction verified locally; hosted execution pending.** A0–A3
+accepted locally. No verified hosted baseline, enforcement or delivery. A5/A6 remain incomplete.
+
+## 2026-12-14 — Workflow cancellation correction
+
+- Owner authorized the correction commit and push to the existing implementation branch
+  only. The owner will open the review manually. No merge or protection changes authorized.
+- `.github/workflows/ci.yml`: kept job-level `always()` and all four direct inputs.
+  The non-cancelled step passes the explicit string `false` to the existing evaluator.
+  A separate `cancelled()` step exits 1. Local execution of its shell body returned 1.
+- Checksum-verified actionlint 1.7.12 reproduced the original step environment error
+  on `7261159` and passed the entire revised workflow, including the remaining expressions.
+  Parsed comparison confirmed unchanged non-gate jobs, triggers, permissions, Action pins,
+  gate dependencies and setup. Revised workflow SHA-256:
+  `b7a9c76924c658e6d98531110ba34d1bc3faa67c298f5b81187988f57134d8b9`.
+- Node 24.24.0: `npm run typecheck`, governance (8), unit (10), integration (23),
+  combined `npm test` (41), `npm run build` and `git diff --check` passed.
+  Local validation does not establish hosted cancellation, scanner or delivery results.
+
+## 2026-12-14 — Initial publication result (before correction)
+
+- Published `726115972757842a0826d2dc385290ee831d8aad` to
+  `nassau/persistent-project-context-implementation-plan`. Remote head matched;
+  `main` remained at `3656cde`. The reviewed tree excluded runtime files, local
+  environments, raw reports, build outputs and housekeeping files. The tracked
+  `.env.example` contains only synthetic defaults. Type check, 41 tests, build and
+  diff checks passed locally before publication.
+- [Branch push run 49448502267](https://github.com/cruxdavid/securebank-devsecops/actions/runs/49448502267)
+  failed validation at `.github/workflows/ci.yml:177`: `cancelled()` is not accepted
+  in step `env`. Zero jobs were created: `quality`, `sast`, `sca`, `secrets`,
+  `security-gate` and `delivery` all **not run**. No scanner or delivery conclusions.
+- GitHub denied review creation via GraphQL and REST (HTTP 403, integration access).
+  No open review against `main` was created. The owner will use the
+  [GitHub comparison page](https://github.com/cruxdavid/securebank-devsecops/compare/main...nassau/persistent-project-context-implementation-plan?expand=1).
+  No merge, settings changes or Stage B work.
 
 ## 2026-12-14 — Stage A publication preparation
 

@@ -170,11 +170,16 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: Require conclusive results from every mandatory job
-        if: always()
+        if: ${{ !cancelled() }}
         run: node scripts/gate.ts
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
-          WORKFLOW_CANCELLED: ${{ cancelled() }}
+          WORKFLOW_CANCELLED: 'false'
+      - name: Reject cancelled verification
+        if: cancelled()
+        run: |
+          echo 'Verification blocked: workflow cancelled.' >&2
+          exit 1
 
   delivery:
     needs: [quality, security-gate]
