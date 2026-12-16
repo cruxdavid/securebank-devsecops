@@ -4,9 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "engines": {
-    "node": "24.24.0"
-  },
+  "engines": { "node": "24.24.0" },
   "packageManager": "npm@11.21.3",
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -24,7 +22,6 @@
     "@types/express": "5.0.6",
     "@types/node": "24.19.5",
     "@types/supertest": "7.2.1",
-    "lodash": "4.17.20",
     "supertest": "7.3.2",
     "typescript": "6.0.3",
     "vitest": "5.1.2"

@@ -2,5 +2,5 @@
 import * as crypto from 'node:crypto';
 
 export function educationalChecksum(): string {
-  return crypto.createHash('md5').update('synthetic-demo-data').digest('hex');
+  return crypto.createHash('sha256').update('synthetic-demo-data').digest('hex');
 }

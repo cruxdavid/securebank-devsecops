@@ -1,2 +1,0 @@
-# Nonfunctional academic sample. No associated account or service.
-api_key = "fa8821a5ecc1ff10f16c5696d0d2ea62d95bd5c158a9c0ca"
